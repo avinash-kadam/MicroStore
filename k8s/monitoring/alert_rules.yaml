@@ -1,0 +1,60 @@
+groups:
+  - name: microstore.alerts
+    rules:
+
+      # Service down
+      - alert: ServiceDown
+        expr: up{namespace="microstore"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MicroStore service {{ $labels.service }} is DOWN"
+          description: "Service {{ $labels.service }} has been down for more than 1 minute."
+
+      # High error rate
+      - alert: HighErrorRate
+        expr: |
+          rate(http_requests_total{namespace="microstore", status=~"5.."}[5m]) /
+          rate(http_requests_total{namespace="microstore"}[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate on {{ $labels.service }}"
+          description: "Error rate is {{ $value | humanizePercentage }} on {{ $labels.service }}"
+
+      # Slow response time
+      - alert: SlowResponseTime
+        expr: |
+          histogram_quantile(0.95,
+            rate(http_request_duration_seconds_bucket{namespace="microstore"}[5m])
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow p95 latency on {{ $labels.service }}"
+          description: "p95 latency is {{ $value }}s on {{ $labels.service }}"
+
+      # Pod crash looping
+      - alert: PodCrashLooping
+        expr: rate(kube_pod_container_status_restarts_total{namespace="microstore"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pod {{ $labels.pod }} is crash looping"
+          description: "Pod {{ $labels.pod }} has restarted {{ $value }} times in 15 minutes."
+
+      # High memory usage
+      - alert: HighMemoryUsage
+        expr: |
+          container_memory_usage_bytes{namespace="microstore"}
+          / container_spec_memory_limit_bytes{namespace="microstore"} > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory on {{ $labels.container }}"
+          description: "Container {{ $labels.container }} is using {{ $value | humanizePercentage }} of its memory limit."

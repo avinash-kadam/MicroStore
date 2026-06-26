@@ -1,0 +1,57 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: microstore
+  labels:
+    app: microstore
+    service: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      service: api-gateway
+  template:
+    metadata:
+      labels:
+        app: microstore
+        service: api-gateway
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: api-gateway
+          image: localhost:5000/microstore-api-gateway:latest   # Jenkins updates this tag
+          ports:
+            - containerPort: 8000
+          env:
+            - name: USER_SERVICE_URL
+              value: "http://user-service:8001"
+            - name: PRODUCT_SERVICE_URL
+              value: "http://product-service:8002"
+            - name: ORDER_SERVICE_URL
+              value: "http://order-service:8003"
+            - name: PAYMENT_SERVICE_URL
+              value: "http://payment-service:8004"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
